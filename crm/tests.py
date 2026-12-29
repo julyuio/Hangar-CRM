@@ -13,6 +13,7 @@ from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.apps import apps
+from django.conf import settings
 from django.db import connection
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -1913,12 +1914,58 @@ class CRMTests(TestCase):
     @patch("crm.views.mailbox.inbox")
     def test_connected_mailbox_shows_inbox(self, inbox):
         MailAccount.objects.create(user=self.user, encrypted_password=b"encrypted", email="alex@example.com")
-        inbox.return_value = [{"subject": "Inbox message", "sender_address": "sender@example.com"}]
+        inbox.return_value = [{
+            "id": "mail/id", "subject": "Inbox message", "sender_address": "sender@example.com",
+        }]
+        self.assertEqual(reverse("outlook_inbox"), "/email/")
         response = self.client.get(reverse("outlook_inbox"))
         self.assertContains(response, "Connected as alex@example.com")
-        self.assertContains(response, "Inbox message")
+        self.assertContains(response, 'class="skeleton"', count=24)
+        self.assertContains(response, f'hx-get="{reverse("email_inbox_table")}"')
+        self.assertContains(response, 'hx-trigger="load"')
+        self.assertNotContains(response, "Inbox message")
         self.assertContains(response, "Disconnect mailbox")
+        inbox.assert_not_called()
+        response = self.client.get(reverse("email_inbox_table"), HTTP_HX_REQUEST="true")
+        self.assertContains(response, "Inbox message")
+        self.assertContains(response, "?id=mail/id")
+        self.assertNotContains(response, "skeleton")
+        self.assertNotContains(response, "<html")
+        self.assertIn("no-store", response["Cache-Control"])
         inbox.assert_called_once_with(self.user)
+
+    def test_old_inbox_url_redirects_to_email(self):
+        response = self.client.get("/outlook/?test=1")
+        self.assertRedirects(response, "/email/?test=1", status_code=301)
+
+    @patch("crm.views.mailbox.inbox")
+    def test_inbox_without_account_does_not_fetch_mail(self, inbox):
+        response = self.client.get(reverse("outlook_inbox"))
+        self.assertContains(response, "Connect your mailbox")
+        self.assertNotContains(response, 'hx-trigger="load"')
+        response = self.client.get(reverse("email_inbox_table"), HTTP_HX_REQUEST="true")
+        self.assertContains(response, "Your mailbox is disconnected.")
+        inbox.assert_not_called()
+
+    @patch("crm.views.mailbox.inbox")
+    def test_inbox_partial_handles_empty_mailbox_and_mail_errors(self, inbox):
+        MailAccount.objects.create(user=self.user, encrypted_password=b"encrypted", email="alex@example.com")
+        inbox.return_value = []
+        response = self.client.get(reverse("email_inbox_table"), HTTP_HX_REQUEST="true")
+        self.assertContains(response, "No messages to show.")
+        inbox.side_effect = mailbox.MailError("IMAP connection failed.")
+        response = self.client.get(reverse("email_inbox_table"), HTTP_HX_REQUEST="true")
+        self.assertContains(response, "IMAP connection failed.")
+        self.assertContains(response, "Try again")
+        self.assertNotContains(response, "No messages to show.")
+        self.assertNotContains(response, "<table")
+
+    @patch("crm.views.mailbox.inbox")
+    def test_inbox_partial_requires_login(self, inbox):
+        self.client.logout()
+        response = self.client.get(reverse("email_inbox_table"), HTTP_HX_REQUEST="true")
+        self.assertRedirects(response, "/accounts/login/?next=/email/inbox/")
+        inbox.assert_not_called()
 
     def mailbox_form(self, **overrides):
         data = {"email": "alex@example.com", "password": "private-password",
@@ -1984,7 +2031,7 @@ class CRMTests(TestCase):
         self.assertContains(response, "IMAP and SMTP connection test successful")
         self.assertContains(response, "No settings were saved and no email was sent")
         self.assertContains(response, 'class="btn btn-info btn-test-connection"')
-        self.assertContains(response, 'class="btn btn-secondary" href="/outlook/"')
+        self.assertContains(response, 'class="btn btn-secondary" href="/email/"')
         self.assertNotContains(response, "private-password")
         imap.login.assert_called_once_with("alex@example.com", "private-password")
         smtp = smtp_class.return_value.__enter__.return_value
@@ -2342,3 +2389,279 @@ class ApiTests(TestCase):
         self.assertEqual(b"".join(download.streaming_content), b"hello")
         bad = self.client.post("/api/attachments", {"title": "Bad", "file": SimpleUploadedFile("x.exe", b"x")}, **self.headers(self.admin))
         self.assertEqual(bad.status_code, 422)
+
+
+@override_settings(ASSISTANT_ENABLED=True, OLLAMA_URL="http://127.0.0.1:11434", OLLAMA_MODEL="qwen3:4b", OLLAMA_TIMEOUT=5)
+class AssistantTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("alex", password="strong-password")
+        self.other = get_user_model().objects.create_user("blair", password="strong-password")
+        self.client.force_login(self.user)
+        self.now = timezone.now()
+
+    def contact(self, name, days_old=90, **fields):
+        contact = Contact.objects.create(first_name=name, **fields)
+        Contact.objects.filter(pk=contact.pk).update(created_at=self.now - timedelta(days=days_old))
+        return contact
+
+    def email(self, contact, days_ago, user=None, direction=EmailActivity.Direction.SENT):
+        EmailActivity.objects.create(
+            user=user or self.user, contact=contact, subject="Hi", recipient="x@example.com",
+            sent_at=self.now - timedelta(days=days_ago), direction=direction,
+        )
+
+    def ask(self, prompt, reply=None, **kwargs):
+        reply = reply if reply is not None else {"intent": "search_contacts", "params": {"not_emailed_days": 30}}
+        with patch("crm.assistant.ollama.chat_json", return_value=reply, **kwargs) as chat, \
+                patch("django.utils.timezone.now", return_value=self.now):
+            response = self.client.post(reverse("assistant"), {"prompt": prompt})
+        return response, chat
+
+    def test_panel_only_shown_when_enabled(self):
+        self.assertContains(self.client.get(reverse("dashboard")), 'hx-post="/assistant/"')
+        with self.settings(ASSISTANT_ENABLED=False):
+            self.assertNotContains(self.client.get(reverse("dashboard")), 'hx-post="/assistant/"')
+            response, chat = self.ask("Who is quiet?")
+            self.assertEqual(response.status_code, 404)
+            chat.assert_not_called()
+
+    def test_requires_login_post_and_csrf(self):
+        self.assertEqual(self.client.get(reverse("assistant")).status_code, 405)
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.user)
+        self.assertEqual(csrf_client.post(reverse("assistant"), {"prompt": "hi"}).status_code, 403)
+        self.client.logout()
+        response, chat = self.ask("Who is quiet?")
+        self.assertEqual(response.status_code, 302)
+        chat.assert_not_called()
+
+    def test_rejects_empty_and_long_prompts_without_calling_model(self):
+        for prompt, message in (("  ", "Type a question first."), ("x" * 501, "at most 500 characters")):
+            response, chat = self.ask(prompt)
+            self.assertContains(response, message)
+            chat.assert_not_called()
+
+    def search(self, params, prompt="q"):
+        response, _ = self.ask(prompt, {"intent": "search_contacts", "params": params})
+        return response
+
+    def found(self, params, prompt="q"):
+        return {contact.first_name for contact in self.search(params, prompt).context["contacts"]}
+
+    def test_not_emailed_boundary_order_and_exclusions(self):
+        never = self.contact("Never")
+        stale = self.contact("Stale")
+        self.email(stale, 31)
+        at_cutoff = self.contact("AtCutoff")
+        self.email(at_cutoff, 30)
+        recent = self.contact("Recent")
+        self.email(recent, 3)
+        other_user = self.contact("OtherUser")
+        self.email(other_user, 3, user=self.other)
+        received = self.contact("Received")
+        self.email(received, 3, direction=EmailActivity.Direction.RECEIVED)
+        self.contact("Archived", archived=True)
+        self.contact("NewContact", days_old=5)
+
+        response, chat = self.ask(
+            "Who haven't I emailed in a month?", {"intent": "search_contacts", "params": {"not_emailed_days": 30}},
+        )
+
+        self.assertEqual(chat.call_args.args[0][-1], {"role": "user", "content": "Who haven't I emailed in a month?"})
+        context = response.context
+        self.assertEqual(context["total"], 4)
+        self.assertEqual(context["never_total"], 3)
+        self.assertEqual([c.first_name for c in context["contacts"]], ["Never", "OtherUser", "Received", "Stale"])
+        self.assertEqual(context["recent_total"], 1)
+        self.assertContains(response, reverse("resource_detail", args=["contacts", never.pk]))
+        self.assertContains(response, "Not emailed by you since")
+        for excluded in ("AtCutoff", "Recent", "Archived", "NewContact"):
+            self.assertNotContains(response, f">{excluded}</a>")
+
+    def test_temperature_and_status_filters(self):
+        self.contact("Hot", temperature="hot", status="working")
+        self.contact("WarmQualified", temperature="warm", status="qualified")
+        self.contact("WarmWorking", temperature="warm", status="working")
+        self.contact("FreshCold", days_old=29, temperature="cold")
+        aged = self.contact("AgedCold", days_old=30, temperature="cold")
+        self.contact("WorkingCold", temperature="cold", status="working")
+        self.contact("ArchivedHot", temperature="hot", archived=True)
+
+        cases = [
+            ({"temperatures": ["Hot", "warm"]}, {"Hot", "WarmQualified", "WarmWorking"}),
+            ({"temperatures": ["warm"], "statuses": ["qualified"]}, {"WarmQualified"}),
+            ({"temperatures": ["cold"]}, {"FreshCold", "WorkingCold"}),
+            ({"temperatures": ["frozen"]}, {"AgedCold"}),
+            ({"statuses": ["working"]}, {"Hot", "WarmWorking", "WorkingCold"}),
+        ]
+        for params, expected in cases:
+            with self.subTest(params=params):
+                self.assertEqual(self.found(params), expected)
+        aged.refresh_from_db()
+        self.assertEqual(aged.temperature, "cold")
+
+    def test_filters_combine(self):
+        airline = Company.objects.create(name="Thai Airlines")
+        tagged = Company.objects.create(name="Lufthansa", tags="Airline")
+        match = {"company": airline, "temperature": "hot", "location": "DE", "job_title": "Sales Director"}
+        self.contact("Match", **match)
+        self.contact("ByCompanyTag", **{**match, "company": tagged})
+        self.contact("ByContactTag", **{**match, "company": None, "tags": "VIP, airline"})
+        self.contact("Elsewhere", **{**match, "location": "SG"})
+        self.contact("Lukewarm", **{**match, "temperature": "warm"})
+        self.contact("NoAirline", **{**match, "company": None})
+        emailed = self.contact("Emailed", **match)
+        self.email(emailed, 2)
+
+        response = self.search({
+            "temperatures": ["hot"], "company_or_tag": ["airlines"], "country": "germany",
+            "job_title": "director", "not_emailed_days": 30,
+            # Unused filters, as models often send them.
+            "statuses": [], "name": "", "added_within_days": 0, "added_since": None,
+        })
+
+        self.assertEqual(
+            {c.first_name for c in response.context["contacts"]}, {"Match", "ByCompanyTag", "ByContactTag"},
+        )
+        self.assertContains(response, "Country: Germany")
+        self.assertEqual(self.found({"job_title": "directors", "country": "SG"}), {"Elsewhere"})
+
+    def test_name_date_added_and_no_filters(self):
+        self.contact("Jane", last_name="Doe", days_old=10, location="GB")
+        self.contact("Janet", last_name="Smith", days_old=100)
+        since = timezone.localdate(self.now - timedelta(days=20)).isoformat()
+
+        self.assertEqual(self.found({"name": "jane doe"}), {"Jane"})
+        self.assertEqual(self.found({"added_within_days": 20}), {"Jane"})
+        self.assertEqual(self.found({"added_since": since}), {"Jane"})
+        self.assertEqual(self.found({"country": "UK"}), {"Jane"})
+        response = self.search({})
+        self.assertEqual(response.context["total"], 2)
+        self.assertContains(response, "All active contacts")
+
+    def test_restores_filters_the_model_drops(self):
+        self.contact("Match", temperature="warm", status="qualified", tags="MRO")
+        self.contact("WrongTemperature", status="qualified", tags="MRO")
+        self.contact("WrongStatus", temperature="warm", tags="MRO")
+        self.contact("WrongTag", temperature="warm", status="qualified")
+
+        self.assertEqual(self.found({"statuses": ["qualified"]}, "warm qualified MRO contacts"), {"Match"})
+
+        response = self.search({"temperatures": ["cold"]}, "Who has gone cold?")
+        self.assertEqual(response.context["days"], 30)
+        self.assertEqual([label for label, _ in response.context["applied"]], ["Not emailed by you since"])
+
+    def test_exclusions_are_refused_rather_than_inverted(self):
+        for prompt in ("Contacts that are not cold", "Who isn't qualified?", "Everyone except airlines"):
+            with self.subTest(prompt=prompt):
+                self.assertContains(self.search({}, prompt), "exclude things yet")
+        self.assertContains(self.search({"not_emailed_days": 30}, "Who have I not emailed in a month?"), "found")
+
+    def test_invalid_params_and_unknown_intents(self):
+        for params in (
+            {"not_emailed_days": 4000}, {"temperatures": ["boiling"]}, {"phone": "missing"},
+        ):
+            with self.subTest(params=params):
+                self.assertContains(self.search(params), "couldn&#x27;t use the details")
+        self.assertContains(self.search({"country": "Narnia"}), "don&#x27;t recognise the country")
+        for reply in ({"intent": "unsupported", "params": {}}, {"intent": "delete_everything", "params": {}}):
+            response, _ = self.ask("Delete all contacts", reply)
+            self.assertContains(response, "I can't answer that yet")
+
+    def records(self, intent, prompt, about=""):
+        response, chat = self.ask(prompt, {"intent": intent, "about": about})
+        self.assertEqual(chat.call_count, 1)
+        return response
+
+    def names(self, intent, prompt, about=""):
+        return [item["name"] for item in self.records(intent, prompt, about).context["items"]]
+
+    def test_deal_questions(self):
+        self.now = timezone.make_aware(datetime(2026, 12, 29, 12))
+        today = self.now.date()
+        proposal = Stage.objects.get_or_create(name="Proposal")[0]
+        won = Stage.objects.get_or_create(name="Won", defaults={"is_closed": True})[0]
+        company = Company.objects.create(name="Acme Airlines")
+
+        def deal(name, stage=proposal, value=100, **fields):
+            fields.setdefault("expected_expiration", today + timedelta(days=90))
+            Deal.objects.create(
+                name=name, stage=stage, owner=self.user, value=value, currency=settings.CRM_REPORTING_CURRENCY,
+                **fields,
+            )
+
+        deal("December", expected_close=date(2026, 12, 31), company=company)
+        deal("January", expected_close=date(2027, 1, 5), value=900)
+        deal("Signed", stage=won)
+        deal("Stale", expected_expiration=today - timedelta(days=1))
+        deal("Gone", archived=True)
+
+        self.assertEqual(self.names("search_deals", "How big is the pipeline?"), ["December", "January"])
+        self.assertEqual(self.names("search_deals", "Which deals close this month?"), ["December"])
+        self.assertEqual(self.names("search_deals", "deals closing next month"), ["January"])
+        self.assertEqual(self.names("search_deals", "Our biggest deals"), ["January", "December"])
+        self.assertEqual(self.names("search_deals", "Did we win any deals?"), ["Signed"])
+        self.assertEqual(self.names("search_deals", "expired deals"), ["Stale"])
+        # A keyword the user did not type is ignored.
+        self.assertEqual(len(self.names("search_deals", "open deals", about="Acme")), 2)
+        response = self.records("search_deals", "deals with Acme", about="Acme")
+        self.assertEqual(response.context["value"], f"100 {settings.CRM_REPORTING_CURRENCY}")
+        self.assertContains(response, "About: Acme")
+
+    def test_task_questions(self):
+        self.now = timezone.make_aware(datetime(2026, 12, 29, 12))
+
+        def task(title, days=None, **fields):
+            fields.setdefault("owner", self.user)
+            due = None if days is None else self.now + timedelta(days=days)
+            Task.objects.create(title=title, due_at=due, **fields)
+
+        task("Late", days=-1)
+        task("Soon", days=3, priority="high")
+        task("Theirs", days=-1, owner=self.other)
+        task("Undated")
+        task("Done", days=-1, completed=True)
+        task("Hidden", days=-1, archived=True)
+
+        cases = [
+            ("What are my overdue tasks?", ["Late"]),
+            ("overdue tasks", ["Late", "Theirs"]),
+            ("tasks due this week", ["Late", "Theirs", "Soon"]),
+            ("urgent tasks in the next 2 weeks", ["Soon"]),
+            ("completed tasks", ["Done"]),
+            ("tasks not completed", ["Late", "Theirs", "Soon", "Undated"]),
+        ]
+        for prompt, expected in cases:
+            with self.subTest(prompt=prompt):
+                self.assertEqual(self.names("search_tasks", prompt), expected)
+
+    def test_funding_questions(self):
+        def funding(title, **fields):
+            FundingOpportunity.objects.create(title=title, owner=self.user, **fields)
+
+        funding("Grant", type="grant", status="exploring", due_at=self.now + timedelta(days=10))
+        funding("Fund", type="vc", status="open", due_at=self.now + timedelta(days=60))
+        funding("Awarded", type="grant", status="won", completed=True)
+
+        self.assertEqual(self.names("search_funding", "Grants due in the next 30 days"), ["Grant"])
+        self.assertEqual(self.names("search_funding", "open VC funding"), ["Fund"])
+        self.assertEqual(self.names("search_funding", "What are we exploring?"), ["Grant"])
+        self.assertEqual(self.names("search_funding", "funding we have won"), ["Awarded"])
+
+    def test_record_conditions_that_cannot_be_filtered_are_refused(self):
+        for intent, prompt, message in (
+            ("search_tasks", "Tasks created last week", "can&#x27;t filter by"),
+            ("search_deals", "Deals closing in March", "can&#x27;t filter by"),
+            ("search_deals", "Deals over 50000", "filter by amount"),
+            ("search_funding", "funding that is not a grant", "exclude things yet"),
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertContains(self.records(intent, prompt), message)
+
+    def test_ollama_errors_are_shown(self):
+        with self.settings(OLLAMA_URL="http://127.0.0.1:9"):
+            response = self.client.post(reverse("assistant"), {"prompt": "Who is quiet?"})
+        self.assertContains(response, "Check that Ollama is running")
+        with patch("urllib.request.urlopen", return_value=BytesIO(b'{"message": {"content": "not json"}}')):
+            response = self.client.post(reverse("assistant"), {"prompt": "Who is quiet?"})
+        self.assertContains(response, "unexpected response")

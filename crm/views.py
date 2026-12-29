@@ -918,15 +918,24 @@ def outlook_disconnect(request):
 @never_cache
 def outlook_inbox(request):
     account = MailAccount.objects.filter(user=request.user).first()
+    return render(request, "crm/inbox.html", {"account": account})
+
+
+@login_required
+@never_cache
+@require_GET
+def email_inbox_table(request):
+    account = MailAccount.objects.filter(user=request.user).first()
     emails = []
-    inbox_error = False
+    inbox_error = ""
     if account:
         try:
             emails = mailbox.inbox(request.user)
         except mailbox.MailError as exc:
-            messages.error(request, str(exc))
-            inbox_error = True
-    return render(request, "crm/inbox.html", {"account": account, "emails": emails, "inbox_error": inbox_error})
+            inbox_error = str(exc)
+    return render(request, "crm/partials/inbox_table.html", {
+        "account": account, "emails": emails, "inbox_error": inbox_error,
+    })
 
 
 @login_required

@@ -117,7 +117,9 @@ email; re-enter the password afterward to save. Both IMAP and SMTP login are als
 checked before changes are saved; a failed
 check leaves the previous configuration untouched. Existing accounts continue
 using the environment defaults until their personal settings are saved. The CRM
-displays the latest 30 inbox messages and sends plain-text
+opens the inbox at `/email/` (old `/outlook/` links redirect there). The page
+shows a table skeleton immediately while HTMX fetches messages, with a retry
+option if loading fails. The CRM displays the latest 30 inbox messages and sends plain-text
 email; open a received message to link it to a contact. Newly sent message
 bodies are saved with their activity and can be opened from the contact page.
 Older sent messages may not have a saved body. SMTP does not guarantee a copy in the Sent folder; the CRM does not
@@ -240,6 +242,79 @@ and no company unless one is added later. No follow-up tasks are created.
 Imported source rows are recorded to prevent reimporting the same workbook;
 changing the workbook creates a new fingerprint, so review duplicates again.
 Reports and backups may contain sensitive CRM information; store them securely.
+
+## AI assistant
+
+An optional assistant panel (**✨ Ask AI** in the header) answers questions using a
+local [Ollama](https://ollama.com) model, so CRM data stays on your machine. To enable it:
+
+```sh
+ollama pull qwen3:4b
+ASSISTANT_ENABLED=1 uv run python manage.py runserver
+```
+
+`OLLAMA_URL` (default `http://127.0.0.1:11434`), `OLLAMA_MODEL` (default `qwen3:4b`) and
+`OLLAMA_TIMEOUT` (seconds, default 60) can be changed with environment variables. Keep Ollama
+bound to localhost; setting `OLLAMA_NO_CLOUD=1` for the Ollama server disables its cloud features.
+
+The model only turns the question into filters; the CRM runs a fixed, read-only query and shows the
+result, so the assistant cannot change or send anything. It searches and counts contacts, deals,
+tasks and funding opportunities. The answer shows which filters were applied, so check them to see
+how the question was understood.
+
+### Contacts
+
+Any of these filters can be combined:
+
+| Filter | Example wording |
+| --- | --- |
+| Temperature (hot, warm, cold, frozen) | "Which contacts are hot?" |
+| Status | "Which contacts are warm and qualified?" |
+| Company name, industry word or tag | "Which contacts are from an airline company?" |
+| Name | "Find John Smith" |
+| Country | "Contacts in Germany" |
+| Job title | "Directors added in the last 2 weeks" |
+| Date added | "Warm contacts added this year" |
+| Not emailed by you | "Who has gone cold in the last 6 weeks?" |
+
+Filters can be mixed, for example "Hot contacts at airlines I haven't emailed in a month", and
+"How many qualified contacts do we have?" returns a count with the list.
+
+- Different filters must all match; several values of one filter match any ("hot or warm").
+- New cold contacts added 30 or more days ago count as frozen.
+- Company, industry and tag words are matched against company names, company tags and contact
+  tags. It does not know a company's industry unless the name or a tag says so.
+- "Not emailed" means no outgoing email from you logged in the CRM within the period (30 days by
+  default), with never-emailed contacts first. Contacts added within the period are excluded.
+  Emails sent outside the CRM are not counted.
+- Exclusions ("not cold", "except airlines") are not supported.
+- Django also checks the question for temperatures, "qualified", "disqualified", "nurture" and
+  existing tags, in case the model misses one.
+
+### Deals, tasks and funding
+
+| Subject | Filters | Example wording |
+| --- | --- | --- |
+| Deals | open, closed, expired, stage, expected close or expiry date | "Which deals are closing this month?" |
+| Tasks | open or completed, priority, due date | "What are my overdue tasks?" |
+| Funding | grant or VC, status, priority, due date | "Which grants are due in the next 30 days?" |
+
+All three can also be narrowed to your own records ("my", "do I have") or to a name or keyword
+("deals with Acme").
+
+- By default deals are the open, unexpired ones (as on the dashboard) and tasks and funding are
+  those not completed. Naming a stage or funding status includes completed or closed records.
+- Deal answers include the total value in the reporting currency; "biggest deals" sorts by each
+  deal's own, unconverted value.
+- Dates understood: overdue, today, tomorrow, this or next week, this or next month, this year and
+  "in the next N days, weeks or months". Other date wording, filtering by amount and filtering by
+  creation date are refused.
+
+Archived records are excluded from all answers.
+
+Other questions, including those about emails, quotes or invoices, or combining two subjects
+("contacts with open deals"), receive a list of supported examples. New question types are added in
+`crm/assistant/intents.py`.
 
 ## REST API
 

@@ -1,0 +1,15 @@
+{% if not account %}
+<div class="surface panel" role="alert">
+  <p>Your mailbox is disconnected.</p>
+  <a class="btn btn-primary btn-sm" href="{% url 'email_config' %}">Connect mailbox</a>
+</div>
+{% elif inbox_error %}
+<div class="surface panel" role="alert">
+  <p>{{ inbox_error }}</p>
+  <a class="btn btn-secondary btn-sm" href="{% url 'outlook_inbox' %}">Try again</a>
+</div>
+{% else %}
+<div class="surface table-wrap"><table class="table"><thead><tr><th>From</th><th>Subject</th><th>Date</th></tr></thead><tbody>
+{% for email in emails %}<tr><td>{{ email.sender_name|default:email.sender_address }}</td><td><a href="{% url 'outlook_message' %}?id={{ email.id|urlencode }}">{{ email.subject|default:"(No subject)" }}</a></td><td>{{ email.received_at }}</td></tr>{% empty %}<tr><td colspan="3"><div class="empty">No messages to show.</div></td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}

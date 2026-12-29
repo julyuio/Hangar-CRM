@@ -1,0 +1,15 @@
+<div class="assistant-answer">
+  <p><strong>{{ total }} {{ noun }}</strong> found.</p>
+  <ul class="assistant-filters" aria-label="Filters applied">
+    {% for label, value in applied %}<li class="badge badge-ghost">{{ label }}: {{ value }}</li>{% empty %}<li class="badge badge-ghost">Everything not archived</li>{% endfor %}
+  </ul>
+  {% if total and value %}<p>Total value: <strong>{{ value }}</strong></p>{% endif %}
+  {% if total and missing_currencies %}<p class="muted">Total value unavailable: missing exchange rate or currency ({{ missing_currencies }}).</p>{% endif %}
+  {% if total %}
+  <ul class="assistant-list">
+    {% for item in items %}<li><a class="link" href="{{ item.url }}">{{ item.name }}</a>{% if item.details %} <span class="muted">· {{ item.details }}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if total > limit %}<p class="muted">Showing the first {{ limit }}.</p>{% endif %}
+  <p class="muted assistant-note">Archived records are not included.</p>
+</div>

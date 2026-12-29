@@ -1,0 +1,14 @@
+<div class="assistant-answer">
+  <p><strong>{{ total }} contact{{ total|pluralize }}</strong> found.</p>
+  <ul class="assistant-filters" aria-label="Filters applied">
+    {% for label, value in applied %}<li class="badge badge-ghost">{{ label }}: {{ value }}</li>{% empty %}<li class="badge badge-ghost">All active contacts</li>{% endfor %}
+  </ul>
+  {% if days and total %}<p class="muted">{{ never_total }} never emailed by you, listed first. Only emails logged in the CRM count.</p>{% endif %}
+  {% if total %}
+  <ul class="assistant-list">
+    {% for contact in contacts %}<li><a class="link" href="{% url 'resource_detail' 'contacts' contact.pk %}">{{ contact }}</a>{% if contact.company %} <span class="muted">· {{ contact.company }}</span>{% endif %}{% if days %} <span class="muted">· {% if contact.last_sent %}last emailed {{ contact.last_sent|date:"j M Y" }}{% else %}never emailed{% endif %}</span>{% endif %}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if total > limit %}<p class="muted">Showing the first {{ limit }}.</p>{% endif %}
+  <p class="muted assistant-note">{% if recent_total %}{{ recent_total }} matching contact{{ recent_total|pluralize }} added in the last {{ days }} day{{ days|pluralize }} {{ recent_total|pluralize:"is,are" }} not included. {% endif %}Archived contacts are not included.</p>
+</div>

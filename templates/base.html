@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="{% static 'crm/favicon.svg' %}">
   <script src="{% static 'crm/theme.js' %}"></script>
   <link rel="stylesheet" href="{% static 'vendor/daisyui.min.css' %}">
-  <link rel="stylesheet" href="{% static 'crm/app.css' %}?v=9">
+  <link rel="stylesheet" href="{% static 'crm/app.css' %}?v=12">
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% static 'crm/forms.js' %}" defer></script>
   <script src="{% static 'crm/contact_inline.js' %}?v=4" defer></script>
@@ -126,6 +126,7 @@
   </aside>
   <main class="main">
     <header class="workspace-header">
+      {% if assistant_enabled %}{% include 'crm/partials/assistant_panel.html' %}{% endif %}
       {% include 'crm/partials/theme_toggle.html' %}
       <details class="account-menu">
         <summary class="btn btn-ghost btn-sm" aria-label="Account menu for {{ user.get_full_name|default:user.username }}"><span class="account-name">{{ user.get_full_name|default:user.username }}</span><span class="account-icon" aria-hidden="true">👤</span> ▾</summary>

@@ -1,0 +1,22 @@
+<details class="assistant-menu">
+  <summary class="btn btn-ghost btn-sm" aria-label="Ask the AI assistant">✨ <span class="assistant-label">Ask AI</span></summary>
+  <div class="surface assistant-panel">
+    <form class="assistant-form" method="post" action="{% url 'assistant' %}" hx-post="{% url 'assistant' %}" hx-target="#assistant-result" hx-swap="innerHTML" hx-indicator="#assistant-loading" hx-disabled-elt="find button">
+      {% csrf_token %}
+      <label class="visually-hidden" for="assistant-prompt">Ask a question about your CRM</label>
+      <input id="assistant-prompt" class="input input-bordered input-sm" type="text" name="prompt" maxlength="500" required placeholder="Ask a question about your CRM…" autocomplete="off">
+      <button type="submit" class="btn btn-primary btn-sm">Ask</button>
+    </form>
+    <div class="assistant-examples">
+      <span class="muted">Try:</span>
+      {% for example in assistant_examples %}
+      <form method="post" action="{% url 'assistant' %}" hx-post="{% url 'assistant' %}" hx-target="#assistant-result" hx-swap="innerHTML" hx-indicator="#assistant-loading" hx-disabled-elt="find button">
+        {% csrf_token %}<input type="hidden" name="prompt" value="{{ example }}"><button type="submit" class="btn btn-ghost btn-xs">{{ example }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    <div id="assistant-loading" class="htmx-indicator assistant-loading muted"><span class="loading loading-spinner loading-sm"></span> Thinking…</div>
+    <div id="assistant-result" class="assistant-result" aria-live="polite"></div>
+    <p class="assistant-footnote muted">Runs on a local model. Answers use what's recorded in the CRM.</p>
+  </div>
+</details>

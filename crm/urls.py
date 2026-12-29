@@ -1,10 +1,13 @@
 from django.urls import path
+from django.views.generic import RedirectView
 
 from . import views
+from .assistant import views as assistant_views
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("export/", views.export_data, name="export_data"),
+    path("assistant/", assistant_views.assistant, name="assistant"),
     path("records/contacts/bulk/", views.contact_bulk_action, name="contact_bulk_action"),
     path("records/companies/bulk/", views.company_bulk_action, name="company_bulk_action"),
     path("records/deals/bulk/", views.deal_bulk_action, name="deal_bulk_action"),
@@ -28,7 +31,9 @@ urlpatterns = [
     path("attachments/", views.attachment_list, name="attachment_list"),
     path("attachments/new/", views.attachment_create, name="attachment_create"),
     path("attachments/<int:pk>/download/", views.attachment_download, name="attachment_download"),
-    path("outlook/", views.outlook_inbox, name="outlook_inbox"),
+    path("email/", views.outlook_inbox, name="outlook_inbox"),
+    path("email/inbox/", views.email_inbox_table, name="email_inbox_table"),
+    path("outlook/", RedirectView.as_view(pattern_name="outlook_inbox", permanent=True, query_string=True)),
     path("email/config/", views.outlook_connect, name="email_config"),
     path("outlook/connect/", views.outlook_connect, name="outlook_connect"),
     path("outlook/disconnect/", views.outlook_disconnect, name="outlook_disconnect"),
