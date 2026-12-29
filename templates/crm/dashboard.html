@@ -21,5 +21,8 @@
   <section class="surface panel"><div class="section-heading"><h2 class="panel-title">Open opportunities</h2><a class="text-link" href="{% url 'resource_list' 'deals' %}">View all →</a></div>
     {% for deal in deals %}<div class="list-row"><div><a class="text-link" href="{% url 'resource_detail' 'deals' deal.pk %}">{{ deal.name }}</a><div class="muted" style="font-size:13px">{{ deal.company|default:"No company" }} · {{ deal.stage }}</div>{% include 'crm/partials/deal_status.html' with deal=deal %}</div><strong>{{ deal.currency|default:"Unspecified" }} {{ deal.value|floatformat:"0g" }}</strong></div>{% empty %}<div class="empty">No open deals yet.</div>{% endfor %}
   </section>
+  <section class="surface panel"><div class="section-heading"><h2 class="panel-title">Funding Opportunities</h2><a class="text-link" href="{% url 'resource_list' 'funding' %}">View all →</a></div>
+    {% for funding in funding_opportunities %}<div class="list-row"><div><a class="text-link" href="{% url 'resource_detail' 'funding' funding.pk %}">{{ funding.title }}</a><div class="muted" style="font-size:13px">{{ funding.company|default:funding.contact|default:"No association" }} · {{ funding.get_status_display }} · {{ funding.get_type_display }}</div></div><span class="badge badge-ghost">{% if funding.due_at %}{{ funding.due_at|date:"M j, H:i" }}{% else %}No due date{% endif %}</span></div>{% empty %}<div class="empty">No open funding opportunities yet.</div>{% endfor %}
+  </section>
 </div>
 {% endblock %}

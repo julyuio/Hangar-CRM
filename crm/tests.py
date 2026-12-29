@@ -412,6 +412,42 @@ class CRMTests(TestCase):
         self.assertNotContains(response, "<html")
         self.assertNotContains(self.client.get("/records/contacts/", {"q": "missing"}), "Sam Lee")
 
+    def test_dashboard_funding_panel_shows_upcoming_shared_opportunities(self):
+        other_user = get_user_model().objects.create_user("other_funding_owner")
+        now = timezone.now()
+        dated = [
+            FundingOpportunity.objects.create(
+                title=f"Funding {day}", owner=other_user if day == 1 else self.user,
+                due_at=now + timedelta(days=day),
+                status=FundingOpportunity.Status.FUTURE if day == 1 else FundingOpportunity.Status.OPEN,
+                type=FundingOpportunity.Type.GRANT,
+            )
+            for day in range(1, 7)
+        ]
+        undated = FundingOpportunity.objects.create(title="Undated funding", owner=self.user)
+        FundingOpportunity.objects.create(title="Archived funding", owner=self.user, archived=True, due_at=now)
+        FundingOpportunity.objects.create(title="Won funding", owner=self.user, status=FundingOpportunity.Status.WON, due_at=now)
+
+        response = self.client.get(reverse("dashboard"))
+        self.assertContains(response, "Funding Opportunities")
+        self.assertContains(response, f'href="{reverse("resource_list", args=["funding"])}"')
+        self.assertContains(response, f'href="{reverse("resource_detail", args=["funding", dated[0].pk])}"')
+        self.assertContains(response, "Future · Grant")
+        self.assertEqual(list(response.context["funding_opportunities"]), dated)
+        self.assertNotContains(response, "Archived funding")
+        self.assertNotContains(response, "Won funding")
+        self.assertNotContains(response, "Undated funding")
+
+        dated[-1].archived = True
+        dated[-1].save(update_fields=["archived"])
+        response = self.client.get(reverse("dashboard"))
+        self.assertEqual(list(response.context["funding_opportunities"]), [*dated[:-1], undated])
+        self.assertContains(response, "No due date")
+
+    def test_dashboard_funding_panel_empty_state(self):
+        response = self.client.get(reverse("dashboard"))
+        self.assertContains(response, "No open funding opportunities yet.")
+
     def test_contacts_search_button_is_available_without_javascript(self):
         response = self.client.get("/records/contacts/")
         self.assertContains(response, '<noscript><button class="btn btn-ghost" type="submit">Search</button></noscript>', html=True)

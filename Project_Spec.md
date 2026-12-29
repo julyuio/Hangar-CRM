@@ -71,6 +71,8 @@ Contact, Deal, or Call website label to edit those fields without opening their
 links. The linked deal value is read-only.
 Funding statuses Won, Closed and Lost count as completed. Marking an opportunity
 complete sets its status to Closed; reopening it sets the status to Open.
+The dashboard shows up to six shared, non-archived and incomplete funding
+opportunities, ordered by due date with undated opportunities last.
 
 ### Export all data
 

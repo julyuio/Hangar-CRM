@@ -149,6 +149,9 @@ def dashboard(request):
     tasks = Task.objects.filter(completed=False, archived=False, owner=request.user).order_by(
         F("due_at").asc(nulls_last=True), "-created_at"
     )
+    funding = FundingOpportunity.objects.filter(completed=False, archived=False).select_related(
+        "company", "contact"
+    ).order_by(F("due_at").asc(nulls_last=True), "-created_at", "-pk")
     contacts = Contact.objects.filter(archived=False)
     contact_count = contacts.count()
     new_contact_count = contacts.filter(created_at__year=today.year, created_at__month=today.month).count()
@@ -179,6 +182,7 @@ def dashboard(request):
         "task_count": task_count,
         "tasks": tasks[:6],
         "deals": open_deals.select_related("company", "stage", "owner")[:6],
+        "funding_opportunities": funding[:6],
         "today": timezone.now(),
         "graphs": graphs,
     })
