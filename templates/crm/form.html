@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">{% if resource == 'funding' %}Grants and Investments{% else %}Workspace{% endif %}</div><h1>{{ title }}</h1></div></div>
+<form method="post" enctype="multipart/form-data" class="surface panel form-layout">
+  {% csrf_token %}{{ form.non_field_errors }}
+  {% if form.location %}<input type="hidden" name="location_manual" id="id_location_manual" value="{{ request.POST.location_manual|default:'0' }}">{% endif %}
+  <div class="form-grid{% if resource == 'templates' %} email-template-grid{% endif %}">{% include 'crm/partials/fields.html' %}</div>
+  <div class="form-actions"><button class="btn btn-primary" type="submit">Save changes</button><a class="btn btn-neutral" href="{{ back_url }}">Cancel</a></div>
+</form>
+{% endblock %}

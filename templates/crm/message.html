@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}{{ email.subject }}{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow"><a href="{% url 'outlook_inbox' %}">Email</a> / Message</div><h1>{{ email.subject|default:"(No subject)" }}</h1><p class="muted" style="margin-top:8px">From {{ email.sender_name }} &lt;{{ email.sender_address }}&gt; · {{ email.received_at }}</p></div></div>
+<div class="surface panel email-body">{{ email.body }}</div>
+{% if perms.crm.add_emailactivity %}<form class="surface panel search-bar" method="post" action="{% url 'outlook_link_message' %}" style="margin-top:20px">
+  {% csrf_token %}<input type="hidden" name="message_id" value="{{ message_id }}">
+  <label for="contact" class="muted" style="align-self:center">{% if linked.contact %}Linked to {{ linked.contact }}. Change contact:{% else %}Link this message to a contact:{% endif %}</label>
+  <select id="contact" name="contact" class="select select-bordered" required><option value="">Select contact</option>{% for contact in contacts %}<option value="{{ contact.pk }}">{{ contact }}</option>{% endfor %}</select>
+  <button class="btn btn-primary">Link message</button>
+</form>{% endif %}
+{% endblock %}

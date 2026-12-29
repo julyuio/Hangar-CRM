@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Delete tasks{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Tasks</div><h1>Delete selected tasks?</h1></div></div>
+<div class="surface panel form-layout">
+  <p>This permanently deletes the selected tasks.</p>
+  <ul style="margin:16px 0; padding-left:20px; list-style:disc">{% for task in tasks %}<li>{{ task }}</li>{% endfor %}</ul>
+  <form method="post" action="{% url 'task_bulk_action' %}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="delete">
+    <input type="hidden" name="confirm" value="delete">
+    {% for task in tasks %}<input type="hidden" name="tasks" value="{{ task.pk }}">{% endfor %}
+    <div class="form-actions"><button class="btn btn-secondary" type="submit">Delete tasks</button><a class="btn btn-neutral" href="{% url 'resource_list' 'tasks' %}">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

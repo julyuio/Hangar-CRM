@@ -1,0 +1,1 @@
+<div id="funding-deal-value"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>{% if record.deal %}<div class="detail-row"><span class="muted">Deal value</span><span>{{ record.deal.currency|default:"Unspecified" }} {{ record.deal.value|floatformat:"2g" }}</span></div>{% endif %}</div>

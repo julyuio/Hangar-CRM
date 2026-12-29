@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Delete contacts{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Contacts</div><h1>Delete selected contacts?</h1></div></div>
+<div class="surface panel form-layout">
+  <p>This permanently deletes the selected contacts and their linked note and attachment records, including records also linked elsewhere. Uploaded files remain in storage.</p>
+  <p style="margin-top:12px">Related tasks, deals, email activity, quotes and invoices will be kept but unlinked from these contacts.</p>
+  <ul style="margin:16px 0; padding-left:20px; list-style:disc">{% for contact in contacts %}<li>{{ contact }}</li>{% endfor %}</ul>
+  <form method="post" action="{% url 'contact_bulk_action' %}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="delete">
+    <input type="hidden" name="confirm" value="delete">
+    {% for contact in contacts %}<input type="hidden" name="contacts" value="{{ contact.pk }}">{% endfor %}
+    <div class="form-actions"><button class="btn btn-secondary" type="submit">Delete contacts</button><a class="btn btn-neutral" href="{% url 'resource_list' 'contacts' %}">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

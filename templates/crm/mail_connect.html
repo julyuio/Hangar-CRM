@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Email configuration{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Email</div><h1>Email configuration</h1><p class="muted" style="margin-top:8px">{% if account %}Connected as {{ account.email }}. Enter your password again to change these settings.{% else %}Configure your personal mailbox.{% endif %} Both servers are checked before saving.</p></div></div>
+<form method="post" class="surface panel form-layout">
+  {% csrf_token %}{{ form.non_field_errors }}
+  <div style="display:grid; gap:18px">{% include 'crm/partials/fields.html' %}</div>
+  <p class="muted">Both servers must use SSL/TLS from the start of the connection (not STARTTLS), with TLS 1.2 or newer. Only enter servers you trust with your mailbox password.</p>
+  <div class="form-actions"><button class="btn btn-primary" type="submit" name="action" value="save">Save and connect</button><button class="btn btn-info btn-test-connection" type="submit" name="action" value="test">Test connection</button><a class="btn btn-secondary" href="{% url 'outlook_inbox' %}">Back to inbox</a></div>
+</form>
+{% if account %}<form method="post" action="{% url 'outlook_disconnect' %}" style="margin-top:20px">{% csrf_token %}<button class="btn btn-ghost btn-sm">Disconnect mailbox</button></form>{% endif %}
+{% endblock %}

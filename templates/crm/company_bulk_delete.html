@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Delete companies{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Companies</div><h1>Delete selected companies?</h1></div></div>
+<div class="surface panel form-layout">
+  <p>This permanently deletes the selected companies and their linked note and attachment records, including records also linked elsewhere. Uploaded files remain in storage.</p>
+  <p style="margin-top:12px">Related contacts, tasks, deals and quotes or invoices will be kept but unlinked from these companies.</p>
+  <ul style="margin:16px 0; padding-left:20px; list-style:disc">{% for company in companies %}<li>{{ company }}</li>{% endfor %}</ul>
+  <form method="post" action="{% url 'company_bulk_action' %}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="delete">
+    <input type="hidden" name="confirm" value="delete">
+    {% for company in companies %}<input type="hidden" name="companies" value="{{ company.pk }}">{% endfor %}
+    <div class="form-actions"><button class="btn btn-secondary" type="submit">Delete companies</button><a class="btn btn-neutral" href="{% url 'resource_list' 'companies' %}">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

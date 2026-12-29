@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}Files{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Workspace</div><h1>Files</h1><p class="muted" style="margin-top:8px">Documents, all together.</p></div>{% if perms.crm.add_attachment %}<a class="btn btn-primary btn-sm" href="{% url 'attachment_create' %}">+ Upload file</a>{% endif %}</div>
+<div class="surface table-wrap"><table class="table"><thead><tr><th>File</th><th>Related to</th><th>Uploaded by</th><th>Date</th></tr></thead><tbody>{% for file in attachments %}<tr><td><a href="{% url 'attachment_download' file.pk %}">{{ file.title }}</a></td><td>{{ file.document|default:file.company|default:file.contact|default:file.deal|default:"—" }}</td><td>{{ file.uploaded_by }}</td><td>{{ file.created_at|date:"M j, Y" }}</td></tr>{% empty %}<tr><td colspan="4"><div class="empty">No files uploaded yet.</div></td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

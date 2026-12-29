@@ -1,0 +1,7 @@
+<svg class="metric-graph" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="{{ label }} history, last 30 days. Recorded values are listed below.">
+  <defs><linearGradient id="metric-graph-gradient-{{ label|slugify }}" x1="0" y1="8" x2="0" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#638cf2" stop-opacity=".48"></stop><stop offset="100%" stop-color="#638cf2" stop-opacity=".04"></stop></linearGradient></defs>
+  {% for line in graph.lines %}<path d="M {{ line.start.x|stringformat:'.2f' }} {{ line.start.y|stringformat:'.2f' }} L {{ line.end.x|stringformat:'.2f' }} {{ line.end.y|stringformat:'.2f' }} L {{ line.end.x|stringformat:'.2f' }} 64 L {{ line.start.x|stringformat:'.2f' }} 64 Z" fill="url(#metric-graph-gradient-{{ label|slugify }})" stroke="none"></path>{% endfor %}
+  {% for line in graph.lines %}<line x1="{{ line.start.x|stringformat:'.2f' }}" y1="{{ line.start.y|stringformat:'.2f' }}" x2="{{ line.end.x|stringformat:'.2f' }}" y2="{{ line.end.y|stringformat:'.2f' }}"></line>{% endfor %}
+  {% for point in graph.points %}<circle cx="{{ point.x|stringformat:'.2f' }}" cy="{{ point.y|stringformat:'.2f' }}" r="1"><title>{{ point.date|date:"M j, Y" }}: {{ currency }}{{ point.value|floatformat:"0g" }}</title></circle>{% endfor %}
+</svg>
+{% if graph.points %}<ul class="visually-hidden">{% for point in graph.points %}<li>{{ point.date|date:"M j, Y" }}: {{ currency }}{{ point.value|floatformat:"0g" }}</li>{% endfor %}</ul>{% endif %}

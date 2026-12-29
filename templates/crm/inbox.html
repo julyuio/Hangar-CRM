@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Email{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Communication</div><h1>Email</h1><p class="muted" style="margin-top:8px">{% if account %}Connected as {{ account.email }}{% else %}Bring your conversations into your workspace.{% endif %}</p></div><div>{% if account %}{% if perms.crm.add_emailactivity %}<a class="btn btn-primary btn-sm" href="{% url 'email_compose' %}">+ Compose email</a>{% endif %}{% else %}<a class="btn btn-primary btn-sm" href="{% url 'email_config' %}">Connect mailbox</a>{% endif %}</div></div>
+{% if account %}
+{% if not inbox_error %}
+<div class="surface table-wrap"><table class="table"><thead><tr><th>From</th><th>Subject</th><th>Date</th></tr></thead><tbody>
+{% for email in emails %}<tr><td>{{ email.sender_name|default:email.sender_address }}</td><td><a href="{% url 'outlook_message' %}?id={{ email.id|urlencode }}">{{ email.subject|default:"(No subject)" }}</a></td><td>{{ email.received_at }}</td></tr>{% empty %}<tr><td colspan="3"><div class="empty">No messages to show.</div></td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+<form method="post" action="{% url 'outlook_disconnect' %}" style="margin-top:20px">{% csrf_token %}<button class="btn btn-ghost btn-sm">Disconnect mailbox</button></form>
+{% else %}
+<div class="surface panel form-layout">
+  <h2 class="panel-title">Connect your mailbox</h2>
+  <p>Enter your mailbox address and password on the connection page. The CRM checks both IMAP and SMTP before saving your encrypted password.</p>
+  <p class="muted">Each CRM user connects their own mailbox. Emails explicitly linked to CRM contacts are shared with other CRM users. Sending email requires CRM email-activity permission.</p>
+  {% if user.is_staff %}<p class="muted">An administrator must configure the mailbox encryption key before connecting. See the README for setup.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Delete funding opportunities{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Funding opportunities</div><h1>Delete selected funding opportunities?</h1></div></div>
+<div class="surface panel form-layout">
+  <p>This permanently deletes the selected funding opportunities and their notes. Email activity is kept but unlinked.</p>
+  <ul style="margin:16px 0; padding-left:20px; list-style:disc">{% for funding in funding %}<li>{{ funding }}</li>{% endfor %}</ul>
+  <form method="post" action="{% url 'funding_bulk_action' %}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="delete">
+    <input type="hidden" name="confirm" value="delete">
+    {% for funding in funding %}<input type="hidden" name="funding" value="{{ funding.pk }}">{% endfor %}
+    <div class="form-actions"><button class="btn btn-secondary" type="submit">Delete funding opportunities</button><a class="btn btn-neutral" href="{% url 'resource_list' 'funding' %}">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

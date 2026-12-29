@@ -1,0 +1,3 @@
+{% include 'crm/partials/funding_detail_field.html' %}
+{% if field_name == 'deal' %}{% include 'crm/partials/funding_deal_value.html' with oob=True %}{% endif %}
+{% if field_name == 'status' %}{% include 'crm/partials/funding_completion_action.html' with oob=True %}{% endif %}

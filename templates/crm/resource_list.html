@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">{% if resource == 'funding' %}Grants and Investments{% else %}Workspace{% endif %}</div><h1>{{ title }}</h1><p class="muted" style="margin-top:8px">Everything you need, in one place.</p></div>{% if can_create %}<a class="btn btn-primary btn-sm" href="{% url 'resource_create' resource %}">+ Add new</a>{% endif %}</div>
+<form method="get" class="search-bar" hx-get="{% url 'resource_list' resource %}" hx-target="#results" hx-trigger="input changed delay:350ms, change, submit" hx-push-url="true">
+  <input class="input input-bordered w-full" type="search" name="q" value="{{ query }}" placeholder="Search {{ title|lower }}..." aria-label="Search {{ title }}">
+  {% if resource == 'contacts' or resource == 'tasks' or resource == 'funding' %}{% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}{% endif %}
+  {% if resource == 'contacts' and contact_filter %}<input type="hidden" name="filter" value="{{ contact_filter }}">{% endif %}
+  {% if resource == 'deals' %}<select class="select select-bordered" name="stage" aria-label="Filter by stage"><option value="">All stages</option>{% for stage in stages %}<option value="{{ stage.pk }}" {% if request.GET.stage == stage.pk|stringformat:'s' %}selected{% endif %}>{{ stage }}</option>{% endfor %}</select>{% endif %}
+  {% if resource == 'tasks' %}<select class="select select-bordered" name="status" aria-label="Filter by status"><option value="">All tasks</option><option value="open" {% if request.GET.status == 'open' %}selected{% endif %}>Open</option><option value="completed" {% if request.GET.status == 'completed' %}selected{% endif %}>Completed</option></select>{% endif %}
+  {% if resource == 'funding' %}<select class="select select-bordered" name="status" aria-label="Filter by status"><option value="">All opportunities</option>{% for value, label in funding_statuses %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}
+  {% if filters %}<select class="select select-bordered" name="owner" aria-label="Filter by owner"><option value="">All owners</option>{% for owner in filters.fields.owner.queryset %}<option value="{{ owner.pk }}" {% if request.GET.owner == owner.pk|stringformat:'s' %}selected{% endif %}>{{ owner }}</option>{% endfor %}</select>
+  <input class="input input-bordered" style="max-width:180px" type="date" name="date_from" value="{{ request.GET.date_from }}" aria-label="From date">
+  <input class="input input-bordered" style="max-width:180px" type="date" name="date_to" value="{{ request.GET.date_to }}" aria-label="To date">{% endif %}
+  {% if resource == 'contacts' or resource == 'companies' or resource == 'deals' or resource == 'tasks' or resource == 'funding' %}<label class="btn btn-ghost"><input type="checkbox" class="checkbox checkbox-sm" name="archived" value="1" {% if request.GET.archived == '1' %}checked{% endif %}> Include archived</label>{% endif %}
+  {% if resource == 'contacts' %}<noscript>{% endif %}<button class="btn btn-ghost" type="submit">Search</button>{% if resource == 'contacts' %}</noscript>{% endif %}
+</form>
+{% if can_bulk_contacts or can_bulk_companies or can_bulk_deals or can_bulk_tasks or can_bulk_funding %}<form method="post" action="{{ bulk_action_url }}" id="resource-bulk-form" data-bulk-form>
+  {% csrf_token %}
+{% endif %}
+<div id="results">{% include 'crm/partials/resource_table.html' %}</div>
+{% if can_bulk_contacts or can_bulk_companies or can_bulk_deals or can_bulk_tasks or can_bulk_funding %}
+  <div class="bulk-controls" data-bulk-controls hidden>
+    <label class="bulk-toggle"><input type="checkbox" class="toggle toggle-sm toggle-primary" data-bulk-toggle> Select {{ resource }}</label>
+    <div class="bulk-actions" data-bulk-actions hidden>
+      <label for="resource-bulk-action" class="visually-hidden">Action for selected {{ resource }}</label>
+      <select id="resource-bulk-action" class="select select-bordered select-sm" name="action" required>
+        <option value="">Choose action</option>
+        {% if resource == 'contacts' and perms.crm.change_contact %}<option value="temperature">Modify Temperature</option><option value="status">Modify Status</option>{% endif %}
+        {% if resource == 'deals' and perms.crm.change_deal %}{% for stage in stages %}<option value="stage:{{ stage.pk }}">Move to {{ stage }}</option>{% endfor %}{% endif %}
+        {% if resource == 'contacts' and perms.crm.change_contact or resource == 'companies' and perms.crm.change_company or resource == 'deals' and perms.crm.change_deal %}<option value="archive">Archive</option>{% endif %}
+        {% if resource == 'tasks' and perms.crm.change_task %}<option value="archive">Archive</option><option value="complete">Mark completed</option>{% endif %}
+        {% if resource == 'funding' and perms.crm.change_fundingopportunity %}<option value="archive">Archive</option><option value="complete">Mark completed</option>{% endif %}
+        {% if resource == 'contacts' and perms.crm.delete_contact or resource == 'companies' and perms.crm.delete_company or resource == 'deals' and perms.crm.delete_deal or resource == 'tasks' and perms.crm.delete_task or resource == 'funding' and perms.crm.delete_fundingopportunity %}<option value="delete">Delete</option>{% endif %}
+      </select>
+      {% if resource == 'contacts' and perms.crm.change_contact %}
+      <label for="bulk-temperature" class="visually-hidden">New temperature</label>
+      <select id="bulk-temperature" class="select select-bordered select-sm" name="temperature" data-bulk-value="temperature" hidden disabled>
+        <option value="">Choose temperature</option>
+        {% for value, label in contact_temperatures %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+      <label for="bulk-status" class="visually-hidden">New status</label>
+      <select id="bulk-status" class="select select-bordered select-sm" name="status" data-bulk-value="status" hidden disabled>
+        <option value="">Choose status</option>
+        {% for value, label in contact_statuses %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+      {% endif %}
+      <button class="btn btn-primary btn-sm" type="submit" disabled>Apply</button>
+      <span class="muted bulk-hint">Changing filters clears the selection.</span>
+    </div>
+  </div>
+</form>
+<script src="{% static 'crm/resource_bulk.js' %}?v=2" defer></script>
+{% endif %}
+{% endblock %}

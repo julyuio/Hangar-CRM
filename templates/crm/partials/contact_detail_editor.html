@@ -1,0 +1,9 @@
+<form id="contact-field-{{ field_name }}" class="detail-row contact-inline-form" method="post" action="{% url 'contact_inline_field' record.pk field_name %}" hx-post="{% url 'contact_inline_field' record.pk field_name %}" hx-target="this" hx-swap="outerHTML">
+  {% csrf_token %}
+  <label class="muted" for="{{ field.id_for_label }}">{{ field.label }}</label>
+  <div class="contact-inline-controls">
+    {{ field }}
+    {{ field.errors }}{{ form.non_field_errors }}
+    <div class="contact-inline-actions"><button type="submit" class="btn btn-primary btn-sm">Save</button><button type="button" class="btn btn-neutral btn-sm" hx-get="{% url 'contact_inline_field' record.pk field_name %}?display=1" hx-target="closest form" hx-swap="outerHTML">Cancel</button></div>
+  </div>
+</form>

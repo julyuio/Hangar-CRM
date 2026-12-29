@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}{{ record }}{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow"><a href="{% url 'resource_list' resource %}">{{ title }}</a> / Details</div><h1>{{ record }}</h1></div><div>{% if can_edit %}<a class="btn btn-ghost btn-sm" href="{% url 'resource_edit' resource record.pk %}">Edit</a>{% endif %}{% if resource == 'contacts' and perms.crm.add_emailactivity %} <a class="btn btn-primary btn-sm" href="{% url 'email_compose' %}?contact={{ record.pk }}">Write email</a>{% endif %}</div></div>
+<div class="detail-grid{% if resource == 'contacts' %} contact-detail-grid{% endif %}">
+<section class="surface panel{% if resource == 'contacts' %} contact-details{% elif resource == 'funding' %} funding-details{% endif %}">
+  <h2 class="panel-title" style="margin-bottom:16px">Details</h2>
+  {% if resource == 'contacts' %}
+    {% if can_edit %}<p class="muted contact-edit-hint">Double-click a detail to edit it.</p><div class="contact-edit-error" role="alert" hidden></div>{% endif %}
+    {% include 'crm/partials/contact_detail_field.html' with field_name='company' %}
+    {% include 'crm/partials/contact_detail_field.html' with field_name='job_title' %}
+    {% include 'crm/partials/contact_detail_field.html' with field_name='email' %}
+    {% include 'crm/partials/contact_detail_field.html' with field_name='phone' %}
+    {% include 'crm/partials/contact_detail_field.html' with field_name='location' %}
+    {% include 'crm/partials/contact_detail_field.html' with field_name='original_source' %}
+    {% include 'crm/partials/contact_detail_field.html' with field_name='status' %}
+    {% include 'crm/partials/contact_detail_field.html' with field_name='temperature' %}
+    {% include 'crm/partials/contact_detail_field.html' with field_name='tags' %}
+  {% elif resource == 'companies' %}
+    <div class="detail-row"><span class="muted">Email</span><span>{{ record.email|default:"—" }}</span></div>
+    <div class="detail-row"><span class="muted">Phone</span><span>{{ record.phone|default:"—" }}</span></div>
+    <div class="detail-row"><span class="muted">Website</span><span>{{ record.website|default:"—" }}</span></div>
+    <div class="detail-row"><span class="muted">Tags</span><span>{{ record.tags|default:"—" }}</span></div>
+  {% elif resource == 'deals' %}
+    <div class="detail-row"><span class="muted">Company</span><span>{{ record.company|default:"—" }}</span></div>
+    <div class="detail-row"><span class="muted">Contact</span><span>{{ record.contact|default:"—" }}</span></div>
+    <div class="detail-row"><span class="muted">Stage</span><span>{{ record.stage }}</span></div>
+    <div class="detail-row"><span class="muted">Status</span>{% include 'crm/partials/deal_status.html' with deal=record %}</div>
+    <div class="detail-row"><span class="muted">Value</span><span>{{ record.currency|default:"Unspecified" }} {{ record.value|floatformat:"2g" }}</span></div>
+    <div class="detail-row"><span class="muted">Owner</span><span>{{ record.owner }}</span></div>
+    <div class="detail-row"><span class="muted">Expected close</span><span>{{ record.expected_close|date:"M j, Y"|default:"—" }}</span></div>
+    <div class="detail-row"><span class="muted">Expected expiration</span><span>{{ record.expected_expiration|date:"M j, Y"|default:"Not set" }}</span></div>
+  {% elif resource == 'tasks' %}
+    <div class="detail-row"><span class="muted">Owner</span><span>{{ record.owner }}</span></div>
+    <div class="detail-row"><span class="muted">Due</span><span>{{ record.due_at|date:"M j, Y H:i"|default:"—" }}</span></div>
+    <div class="detail-row"><span class="muted">Reminder</span><span>{{ record.remind_at|date:"M j, Y H:i"|default:"—" }}</span></div>
+    <div class="detail-row"><span class="muted">Priority</span><span>{{ record.get_priority_display }}</span></div>
+    <div class="detail-row"><span class="muted">Status</span><span>{% if record.completed %}Completed{% else %}Open{% endif %}</span></div>
+    <p style="margin-top:16px" class="email-body">{{ record.description }}</p>
+    {% if perms.crm.change_task %}<form method="post" action="{% url 'toggle_task' record.pk %}" style="margin-top:16px">{% csrf_token %}<button class="btn btn-sm btn-outline">{% if record.completed %}Reopen task{% else %}Mark complete{% endif %}</button></form>{% endif %}
+  {% elif resource == 'funding' %}
+    {% if can_edit %}<p class="muted contact-edit-hint">Double-click a detail to edit it.</p><div class="contact-edit-error" role="alert" hidden></div>{% endif %}
+    {% include 'crm/partials/funding_detail_field.html' with field_name='contact' %}
+    {% include 'crm/partials/funding_detail_field.html' with field_name='owner' %}
+    {% include 'crm/partials/funding_detail_field.html' with field_name='deal' %}
+    {% include 'crm/partials/funding_deal_value.html' %}
+    {% include 'crm/partials/funding_detail_field.html' with field_name='start_date' %}
+    {% include 'crm/partials/funding_detail_field.html' with field_name='call_website' %}
+    {% include 'crm/partials/funding_detail_field.html' with field_name='due_at' %}
+    {% include 'crm/partials/funding_detail_field.html' with field_name='remind_at' %}
+    {% include 'crm/partials/funding_detail_field.html' with field_name='priority' %}
+    {% include 'crm/partials/funding_detail_field.html' with field_name='type' %}
+    {% include 'crm/partials/funding_detail_field.html' with field_name='status' %}
+    {% include 'crm/partials/funding_detail_field.html' with field_name='description' %}
+    {% include 'crm/partials/funding_completion_action.html' %}
+  {% else %}
+    <div class="detail-row"><span class="muted">Subject</span><span>{{ record.subject }}</span></div>
+    <p class="email-body" style="margin-top:16px">{{ record.body }}</p>
+    {% if perms.crm.add_emailactivity %}<a class="btn btn-primary btn-sm" style="margin-top:16px" href="{% url 'email_compose' %}?template={{ record.pk }}">Use template</a>{% endif %}
+  {% endif %}
+</section>
+{% if resource == 'funding' %}{% include 'crm/partials/notes_activity.html' %}{% endif %}
+{% if resource == 'contacts' or resource == 'companies' or resource == 'deals' %}
+  {% if resource != 'contacts' %}{% include 'crm/partials/notes_activity.html' %}{% endif %}
+<section class="surface panel"><div class="section-heading"><h2 class="panel-title">Related tasks</h2>{% if resource == 'contacts' or resource == 'deals' %}{% if perms.crm.add_task %}<a class="btn btn-ghost btn-sm" href="{% url 'resource_create' 'tasks' %}?{{ relation_param }}={{ record.pk }}">+ Add task</a>{% endif %}{% endif %}</div>{% for task in related_tasks %}<div class="list-row"><a class="text-link" href="{% url 'resource_detail' 'tasks' task.pk %}">{{ task.title }}</a><span class="muted">{{ task.due_at|date:"M j, Y"|default:"No due date" }}</span></div>{% empty %}<div class="empty">No related tasks.</div>{% endfor %}</section>
+<section class="surface panel"><div class="section-heading"><h2 class="panel-title">Documents &amp; files</h2>{% if resource == 'contacts' or resource == 'deals' %}<div>{% if perms.crm.add_salesdocument %}<a class="btn btn-ghost btn-sm" href="{% url 'document_create' %}?{{ relation_param }}={{ record.pk }}">+ Document</a>{% endif %}{% if perms.crm.add_attachment %}<a class="btn btn-ghost btn-sm" href="{% url 'attachment_create' %}?{{ relation_param }}={{ record.pk }}">+ File</a>{% endif %}</div>{% endif %}</div>{% for doc in documents %}<div class="list-row"><a class="text-link" href="{% url 'document_detail' doc.pk %}">{{ doc }}</a><span class="muted">{{ doc.get_status_display }}</span></div>{% endfor %}{% for file in attachments %}<div class="list-row"><a class="text-link" href="{% url 'attachment_download' file.pk %}">{{ file.title }}</a><span class="muted">File</span></div>{% endfor %}{% if not documents and not attachments %}<div class="empty">No documents or files yet.</div>{% endif %}</section>
+{% if resource == 'contacts' %}<section class="surface panel"><div class="section-heading"><h2 class="panel-title">Deals</h2>{% if perms.crm.add_deal %}<a class="btn btn-ghost btn-sm" href="{% url 'resource_create' 'deals' %}?contact={{ record.pk }}">+ Add deal</a>{% endif %}</div>{% for deal in related_deals %}<div class="list-row"><div><a class="text-link" href="{% url 'resource_detail' 'deals' deal.pk %}">{{ deal.name }}</a> {% include 'crm/partials/deal_status.html' with deal=deal %}</div><span>{{ deal.currency|default:"Unspecified" }} {{ deal.value|floatformat:"2g" }}</span></div>{% empty %}<div class="empty">No related deals.</div>{% endfor %}</section>{% endif %}
+{% if resource == 'companies' %}<section class="surface panel"><h2 class="panel-title">Contacts</h2>{% for contact in contacts %}<div class="list-row"><a class="text-link" href="{% url 'resource_detail' 'contacts' contact.pk %}">{{ contact }}</a><span class="muted">{{ contact.job_title }}</span></div>{% empty %}<div class="empty">No contacts yet.</div>{% endfor %}</section>{% endif %}
+  {% if resource == 'contacts' %}{% include 'crm/partials/notes_activity.html' %}{% endif %}
+{% endif %}
+</div>
+{% endblock %}

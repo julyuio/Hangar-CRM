@@ -1,0 +1,1 @@
+<div id="funding-completion-action"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>{% if perms.crm.change_fundingopportunity %}<form method="post" action="{% url 'toggle_funding' record.pk %}" style="margin-top:16px">{% csrf_token %}<button class="btn btn-sm btn-outline">{% if record.completed %}Reopen opportunity{% else %}Mark complete{% endif %}</button></form>{% endif %}</div>

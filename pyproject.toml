@@ -1,0 +1,17 @@
+[project]
+name = "relationship-crm"
+version = "0.1.0"
+description = "A relationship-focused CRM built with Django and HTMX"
+requires-python = ">=3.12"
+dependencies = [
+    "Django>=5.2.8,<6.1",
+    "django-countries>=7.6,<8",
+    "pycountry>=24.6,<27",
+    "cryptography>=44,<47",
+    "reportlab>=4.2,<5",
+    "openpyxl>=3.1,<4",
+    "django-ninja>=1.4,<2",
+]
+
+[tool.uv]
+package = false

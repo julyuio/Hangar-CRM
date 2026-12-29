@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Compose email{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Email</div><h1>Compose email</h1><p class="muted" style="margin-top:8px">Review your message before sending.</p></div></div>
+{% if funding %}<p style="margin-bottom:20px">This email will be linked to <a class="text-link" href="{% url 'resource_detail' 'funding' funding.pk %}">{{ funding }}</a>.</p>{% endif %}
+{% if not funding %}<p style="margin-bottom:20px"><a class="btn btn-primary btn-sm" href="{% url 'email_compose_multiple' %}{% if request.GET.contact %}?contact={{ request.GET.contact|urlencode }}{% endif %}">Send to multiple contacts</a></p>{% endif %}
+<div class="surface panel form-layout" style="margin-bottom:20px">
+  <form method="get" class="search-bar">
+    {% if funding %}<input type="hidden" name="funding" value="{{ funding.pk }}">{% endif %}
+    <select name="contact" class="select select-bordered" aria-label="Contact"><option value="">Select contact</option>{% for contact in contacts %}<option value="{{ contact.pk }}" {% if request.GET.contact == contact.pk|stringformat:'s' %}selected{% endif %}>{{ contact }}</option>{% endfor %}</select>
+    <select name="template" class="select select-bordered" aria-label="Template"><option value="">Select template</option>{% for template in templates %}<option value="{{ template.pk }}" {% if request.GET.template == template.pk|stringformat:'s' %}selected{% endif %}>{{ template }}</option>{% endfor %}</select>
+    <button class="btn btn-ghost">Apply</button>
+  </form>
+  <p class="muted">Applying a template replaces the current draft. Save your text first if needed.</p>
+</div>
+<form method="post" class="surface panel form-layout">{% csrf_token %}{{ form.non_field_errors }}<div style="display:grid; gap:18px">{% include 'crm/partials/fields.html' %}</div><div class="form-actions"><button class="btn btn-primary">Send email</button><a class="btn btn-neutral" href="{% url 'outlook_inbox' %}">Cancel</a></div></form>
+{% endblock %}

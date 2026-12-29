@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Email multiple contacts{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Email</div><h1>Email multiple contacts</h1><p class="muted" style="margin-top:8px">Each contact receives a separate email.</p></div><a class="btn btn-primary btn-sm" href="{% url 'email_compose' %}">Single recipient</a></div>
+{% if result %}
+<div class="surface panel form-layout" style="margin-bottom:20px" role="status">
+  <h2 class="panel-title">Send results</h2>
+  {% if result.sent %}<p>Submitted to the mail server:</p><ul>{% for item in result.sent %}<li>{{ item.contact }} — {{ item.email }}</li>{% endfor %}</ul>{% endif %}
+  {% if result.failed %}<p>Not sent; selected below for retry:</p><ul>{% for item in result.failed %}<li>{{ item.contact }} — {{ item.email }}: {{ item.error }}</li>{% endfor %}</ul>{% endif %}
+  {% if result.uncertain %}<p>Delivery could not be confirmed. These contacts are not selected for retry; check your mailbox or with the recipient before resending to avoid duplicates.</p><ul>{% for item in result.uncertain %}<li>{{ item.contact }} — {{ item.email }}: {{ item.error }}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+<div class="surface panel form-layout" style="margin-bottom:20px">
+  <form method="get" class="search-bar">
+    {% if request.GET.contact %}<input type="hidden" name="contact" value="{{ request.GET.contact }}">{% endif %}
+    <select name="template" class="select select-bordered" aria-label="Template"><option value="">Select template</option>{% for template in templates %}<option value="{{ template.pk }}" {% if request.GET.template == template.pk|stringformat:'s' %}selected{% endif %}>{{ template }}</option>{% endfor %}</select>
+    <button class="btn btn-ghost" type="submit">Apply template</button>
+  </form>
+  <p class="muted">Applying a template replaces the current draft and selection. Placeholders {first_name}, {last_name}, and {company} are filled separately for each contact.</p>
+</div>
+<form method="post" class="surface panel form-layout" data-multiple-email-form>
+  {% csrf_token %}{{ form.non_field_errors }}
+  <div class="field">
+    <label for="contact-search">Search contacts</label>
+    <input id="contact-search" type="search" class="input input-bordered w-full" placeholder="Search by name, email, company, tags or temperature" aria-controls="contact-choices">
+  </div>
+  <fieldset class="field" style="margin-top:18px">
+    <legend>{{ form.contacts.label }} <span aria-label="required">*</span></legend>
+    {{ form.contacts.errors }}
+    <div class="contact-choice" data-select-matches-control hidden><input type="checkbox" id="select-matching-contacts" aria-controls="contact-choices"> <label for="select-matching-contacts">Select all matching contacts</label></div>
+    <div id="contact-choices" class="contact-choices">
+      {% for choice in form.contacts %}<div class="contact-choice">{{ choice.tag }} <label for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label></div>{% empty %}<p class="muted">No contacts available.</p>{% endfor %}
+    </div>
+    <p class="muted" data-contact-count aria-live="polite"></p>
+  </fieldset>
+  <div class="field" style="margin-top:18px"><label for="{{ form.subject.id_for_label }}">{{ form.subject.label }} <span aria-label="required">*</span></label>{{ form.subject }}{{ form.subject.errors }}</div>
+  <div class="field" style="margin-top:18px"><label for="{{ form.body.id_for_label }}">{{ form.body.label }} <span aria-label="required">*</span></label>{{ form.body }}{{ form.body.errors }}</div>
+  <div class="form-actions"><button type="submit" class="btn btn-primary">Send separate emails</button><a class="btn btn-neutral" href="{% url 'outlook_inbox' %}">Cancel</a></div>
+</form>
+<script src="{% static 'crm/compose_multiple.js' %}?v=2" defer></script>
+{% endblock %}

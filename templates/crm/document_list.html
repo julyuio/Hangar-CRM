@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Quotes & invoices{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">Sales</div><h1>Quotes &amp; invoices</h1><p class="muted" style="margin-top:8px">Keep your paperwork in order.</p></div>{% if perms.crm.add_salesdocument %}<a class="btn btn-primary btn-sm" href="{% url 'document_create' %}">+ New document</a>{% endif %}</div>
+<form class="search-bar" method="get"><input class="input input-bordered" type="search" name="q" value="{{ query }}" placeholder="Search number or company" aria-label="Search documents"><button class="btn btn-ghost">Search</button></form>
+<div class="surface table-wrap"><table class="table"><thead><tr><th>Document</th><th>Company</th><th>Status</th><th>Issued</th><th>Total</th></tr></thead><tbody>
+{% for doc in records %}<tr><td><a href="{% url 'document_detail' doc.pk %}">{{ doc }}</a></td><td>{{ doc.company|default:"—" }}</td><td>{{ doc.get_status_display }}</td><td>{{ doc.issue_date }}</td><td>{{ doc.total|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="5"><div class="empty">No documents yet.</div></td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}
