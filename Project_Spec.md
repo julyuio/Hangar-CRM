@@ -306,9 +306,9 @@ All three can also be narrowed to your own records ("my", "do I have") or to a n
   those not completed. Naming a stage or funding status includes completed or closed records.
 - Deal answers include the total value in the reporting currency; "biggest deals" sorts by each
   deal's own, unconverted value.
-- Dates understood: overdue, today, tomorrow, this or next week, this or next month, this year and
-  "in the next N days, weeks or months". Other date wording, filtering by amount and filtering by
-  creation date are refused.
+- Dates understood: overdue, today, tomorrow, soon, this or next week, this or next month, this year
+  and "in the next N days, weeks or months". "Soon" means this week and next week (Monday to
+  Sunday). Other date wording, filtering by amount and filtering by creation date are refused.
 
 Archived records are excluded from all answers.
 

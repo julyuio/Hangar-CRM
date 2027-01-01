@@ -254,7 +254,7 @@ class CRMTests(TestCase):
 
     def test_authentication_required_for_records_and_files(self):
         self.client.logout()
-        for path in ["/", "/records/contacts/", "/attachments/1/download/", "/outlook/"]:
+        for path in ["/", "/records/contacts/", "/attachments/1/download/", "/email/", "/email/inbox/"]:
             self.assertEqual(self.client.get(path).status_code, 302)
 
     def test_theme_switch_is_available_before_and_after_login(self):
@@ -2602,6 +2602,13 @@ class AssistantTests(TestCase):
         self.assertEqual(self.names("search_deals", "Our biggest deals"), ["January", "December"])
         self.assertEqual(self.names("search_deals", "Did we win any deals?"), ["Signed"])
         self.assertEqual(self.names("search_deals", "expired deals"), ["Stale"])
+        # Soon is this week and next week: 28 Dec to 10 Jan.
+        deal("Next Sunday", expected_expiration=date(2027, 1, 10))
+        deal("Week after", expected_expiration=date(2027, 1, 11))
+        self.assertEqual(
+            self.names("search_deals", "Which deals expire soon?", about="expire soon"), ["Next Sunday"],
+        )
+        Deal.objects.filter(name__in=("Next Sunday", "Week after")).delete()
         # A keyword the user did not type is ignored.
         self.assertEqual(len(self.names("search_deals", "open deals", about="Acme")), 2)
         response = self.records("search_deals", "deals with Acme", about="Acme")

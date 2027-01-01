@@ -18,7 +18,7 @@ from ..models import Deal, FundingOpportunity, Stage, Task
 from .handlers import RESULT_LIMIT, HandlerError, _date, _singular
 
 NUMBERS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
-PERIODS = ("today", "tomorrow", "this week", "next week", "this month", "next month", "this year")
+PERIODS = ("today", "tomorrow", "this week", "next week", "this month", "next month", "this year", "soon")
 WITHIN = re.compile(
     rf"\b(?:next|coming|within|in)\s+(?:the\s+)?(?:next\s+)?(\d{{1,3}}|{'|'.join(NUMBERS)})\s+(day|week|month)s?\b"
 )
@@ -32,7 +32,7 @@ MONTHS_AND_DAYS = (
 )
 # Conditions the searches cannot apply; answering anyway would silently ignore them.
 UNFILTERABLE = re.compile(
-    rf"\b(?:yesterday|last|ago|since|before|after|between|soon|later|quarter|q[1-4]|in may|{MONTHS_AND_DAYS}|"
+    rf"\b(?:yesterday|last|ago|since|before|after|between|later|quarter|q[1-4]|in may|{MONTHS_AND_DAYS}|"
     r"created|added|no (?:due|date|priority|value|owner)|\d+)\b"
 )
 # Words that describe the question rather than name something to look for.
@@ -42,7 +42,7 @@ GENERIC_WORDS = set(
     "funding funds grant grants have high how i in is it items list low many me mine month much my need next "
     "normal of on open opportunities opportunity our outstanding overdue pending pipeline priority show status "
     "task tasks the there this to today todo tomorrow total us value vc we week what when which who with year "
-    "expiry urgent important submitted won win winning lost lose losing proposal exploring future qualified new "
+    "expiry expire expires expiration soon urgent important submitted won win winning lost lose losing proposal exploring future qualified new "
     "stage biggest largest".split()
 ) | set(MONTHS_AND_DAYS.split("|"))
 
@@ -116,7 +116,7 @@ def _common_filters(prompt, params):
     if unknown:
         raise HandlerError(
             f"I can't filter by “{unknown.group()}” yet. For dates, try overdue, today, tomorrow, "
-            "this or next week, this or next month, this year, or “in the next 30 days”."
+            "soon, this or next week, this or next month, this year, or “in the next 30 days”."
         )
     return text, found
 
@@ -178,8 +178,11 @@ def _period_range(period, today):
         return today, today
     if period == "tomorrow":
         return today + timedelta(days=1), today + timedelta(days=1)
+    monday = today - timedelta(days=today.weekday())
+    if period == "soon":
+        return monday, monday + timedelta(days=13)
     if period.endswith("week"):
-        start = today - timedelta(days=today.weekday()) + timedelta(weeks=period.startswith("next"))
+        start = monday + timedelta(weeks=period.startswith("next"))
         return start, start + timedelta(days=6)
     if period.endswith("month"):
         year, month = today.year, today.month
@@ -269,6 +272,7 @@ def search_deals(user, params):
         lambda deal: (
             deal.company, deal.stage, f"{deal.value:,.0f} {deal.currency}".strip(),
             deal.expected_close and f"closes {_date(deal.expected_close)}",
+            params.by_expiry and f"expires {_date(deal.expected_expiration)}",
         ),
         value=None if value is None else f"{value:,} {settings.CRM_REPORTING_CURRENCY}",
         missing_currencies=", ".join(currency or "no currency" for currency in missing),

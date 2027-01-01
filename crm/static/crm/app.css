@@ -72,7 +72,12 @@ body { min-height: 100vh; background: oklch(var(--b2)); color: oklch(var(--bc));
 .assistant-loading:not(.htmx-request) { display: none; }
 .assistant-result:empty { display: none; }
 .assistant-result { max-height: min(55vh, 460px); overflow-y: auto; font-size: 14px; }
-.assistant-answer { display: grid; gap: 8px; }
+.assistant-result { border-top: 2px solid oklch(var(--bc) / .15); padding-top: 12px; }
+.assistant-answer { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: oklch(var(--p) / .15); }
+/* A faint tint turns brown on the dark theme, so use the solid primary with its contrast colour. */
+[data-theme="dim"] .assistant-answer { background: oklch(var(--p)); color: oklch(var(--pc)); }
+[data-theme="dim"] .assistant-answer .muted { color: oklch(var(--pc) / .8); }
+[data-theme="dim"] .assistant-answer .badge { background: oklch(var(--pc) / .12); border-color: transparent; color: oklch(var(--pc)); }
 .assistant-heading { font-size: 13px; font-weight: 700; margin-top: 4px; }
 .assistant-list { display: grid; gap: 4px; padding-left: 18px; list-style: disc; }
 .assistant-note, .assistant-footnote { font-size: 12px; }
